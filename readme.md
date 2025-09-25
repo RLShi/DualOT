@@ -55,7 +55,7 @@ python train.py \
 For the DMC Benchmark, we use the following similar instructions to run the code:
 ```shell
 # Make sure the command line is located under the "IL" folder.
-python train.py
+python train.py \
     root_dir=DualOT/IL \
     seed=2 \
     suite=dmc \
@@ -68,5 +68,4 @@ python train.py
 # Acknowlegments
 
 * Our codebase is built upon the [ADS](https://github.com/dwjshift/IL_ADS?tab=readme-ov-file) codebase and the [TemporalOT](https://github.com/fuyw/TemporalOT) codebase.
-
 * The testing environments are based on [Metaworld](https://github.com/Farama-Foundation/Metaworld) and [DeepMind Control Suite](https://github.com/google-deepmind/dm_control).  
