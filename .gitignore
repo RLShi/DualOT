@@ -1,0 +1,10 @@
+IL/expert_demos
+*.pyc
+*generate_expert/*demos*
+IL/*expert_demos
+*.pth.tar
+*__pycache__*
+.vscode
+exp_*
+*.pth
+*.pt

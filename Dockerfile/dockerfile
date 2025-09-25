@@ -1,0 +1,81 @@
+FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu20.04
+
+ENV LANG C.UTF-8
+ENV APT_INSTALL="apt-get install -y --no-install-recommends"
+
+RUN sed -i "s/archive.ubuntu.com/mirrors.ustc.edu.cn/g" /etc/apt/sources.list && \
+    sed -i "s/security.ubuntu.com/mirrors.ustc.edu.cn/g" /etc/apt/sources.list && \
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive $APT_INSTALL \
+        git htop rar sudo swig tar tmux tzdata unrar unzip wget curl zip zsh vim \
+        openssh-client openssh-server openssl net-tools locales dpkg-dev tree \
+        apt-utils build-essential ca-certificates cifs-utils binutils libssl-dev \
+        cmake gcc g++ iputils-ping \
+        python-dev libsdl-image1.2-dev libsdl-mixer1.2-dev libsdl-ttf2.0-dev libportmidi-dev libfreetype6-dev libopengl0 \
+        # for mujoco
+        libosmesa6-dev libgl1-mesa-glx libglfw3 patchelf && \
+    chsh -s $(which zsh) && \
+	sed -i 's/#PubkeyAuthentication yes/PubkeyAuthentication yes/g' /etc/ssh/sshd_config && \
+	sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/g' /etc/ssh/sshd_config
+
+# install conda
+RUN curl https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniconda/Miniconda3-latest-Linux-x86_64.sh -o ./miniconda.sh && \
+    bash miniconda.sh -b -p /opt/conda && \
+    /opt/conda/bin/conda init bash && \
+    /opt/conda/bin/conda init zsh && \
+    rm miniconda.sh
+ENV PATH /opt/conda/bin:${PATH}
+
+# config timezone
+RUN sed -i -e 's/# en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && \
+    locale-gen en_US.UTF-8 && \
+    dpkg-reconfigure --frontend=noninteractive locales && \
+    update-locale LANG=en_US.UTF-8 && \
+    echo "Asia/Shanghai" > /etc/timezone && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    dpkg-reconfigure --frontend=noninteractive tzdata
+
+# config zsh
+COPY ./downloads /root/mytmp
+RUN unzip /root/mytmp/ohmyzsh-master.zip -d /root/mytmp/ && \
+    unzip /root/mytmp/zsh-autosuggestions-master.zip -d /root/mytmp/ && \
+    unzip /root/mytmp/zsh-syntax-highlighting-master.zip -d /root/mytmp/ && \
+    mv /root/mytmp/ohmyzsh-master /root/.oh-my-zsh && \
+    mv /root/mytmp/zsh-autosuggestions-master /root/.oh-my-zsh/custom/plugins/zsh-autosuggestions && \
+    mv /root/mytmp/zsh-syntax-highlighting-master /root/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting && \
+    mv /root/mytmp/.tmux.conf /root/ && \
+    echo 'export ZSH="/root/.oh-my-zsh"' | tee -a /root/.zshrc && \
+    #  frisk
+    echo 'ZSH_THEME="xiong-chiamiov-plus"' | tee -a /root/.zshrc && \
+    echo 'plugins=(git zsh-syntax-highlighting zsh-autosuggestions)' | tee -a /root/.zshrc && \
+    echo 'source $ZSH/oh-my-zsh.sh' | tee -a /root/.zshrc
+
+# config mujoco
+RUN mkdir -p /root/.mujoco && \
+    tar -zxvf /root/mytmp/mujoco210-linux-x86_64.tar.gz -C /root/.mujoco && \
+    echo 'export LD_LIBRARY_PATH=/root/.mujoco/mujoco210/bin:${LD_LIBRARY_PATH}' | tee -a /root/.zshrc
+ENV LD_LIBRARY_PATH /root/.mujoco/mujoco210/bin:${LD_LIBRARY_PATH}
+
+# config IL
+RUN conda create -y -n dualot python=3.9.19
+RUN . /opt/conda/etc/profile.d/conda.sh && \
+    conda activate dualot && \
+    conda install -y pytorch=2.2.2 torchvision=0.17.2 torchaudio=2.2.2 -c pytorch -c nvidia
+RUN . /opt/conda/etc/profile.d/conda.sh && \
+    conda activate dualot && \
+    pip install -r /root/mytmp/requirements.txt
+RUN . /opt/conda/etc/profile.d/conda.sh && \
+    conda activate dualot && \
+    python -c "import mujoco_py"
+
+# config DMC
+RUN . /opt/conda/etc/profile.d/conda.sh && \
+    conda activate dualot && \
+    pip install --no-cache-dir --upgrade dm_control PyOpenGL-accelerate -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+
+# clear
+RUN ldconfig && \
+    conda clean -y -all && \
+    apt-get clean && \
+    apt-get -y autoremove && \
+    rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* ~/.cache/pip /root/mytmp

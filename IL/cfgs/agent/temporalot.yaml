@@ -1,0 +1,26 @@
+# @package agent
+_target_: agent.temporalot.TemporalOTAgent
+obs_shape: ??? # to be specified later
+action_shape: ??? # to be specified later
+device: ${device}
+lr: 1e-4
+num_expl_steps: 2000
+feature_dim: 50
+hidden_dim: 1024
+critic_target_tau: 0.005
+stddev: 0.1
+stddev_clip: 0.3
+expl_noise: 'linear(0.4, 0.0, 100000)'
+sinkhorn_rew_scale: 1
+auto_rew_scale: true
+auto_rew_scale_factor: 10
+env_horizon: 88
+context_num: 3
+niter: 100
+mask_k: 10
+epsilon: 0.01
+use_tb: true
+obs_type: ${obs_type}
+name: temporalot
+update_target_every: 10000
+use_self_rewarder: false
